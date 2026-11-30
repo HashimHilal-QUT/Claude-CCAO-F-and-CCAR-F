@@ -3,3 +3,22 @@ site/questions.json
 CCAR-F_Training/
 The Architect's Playbook.pdf
 __pycache__/
+
+# Windows/WSL download metadata
+*:Zone.Identifier
+*.Zone.Identifier
+
+# Local patch exports
+*.patch
+
+# OS / editor / env junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.env
+.env.*
+.vscode/
+.idea/
+node_modules/
+*.pyc
