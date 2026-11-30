@@ -353,8 +353,10 @@ function codeBlockHtml(block) {
 }
 function snippetFor(question) {
   const snippets = state.snippets;
-  if (!snippets || state.bank !== "ud-ccar-f") return null;
-  return snippets.templates[snippets.map[question.id]] || null;
+  if (!snippets || !snippets.map) return null;
+  // UD-CCAR-F ids are already globally unique strings; Quiz Hub banks use "<bank>:<id>".
+  const key = state.bank === "ud-ccar-f" ? question.id : `${state.bank}:${question.id}`;
+  return snippets.templates[snippets.map[key]] || null;
 }
 function contextSnippetHtml(question) {
   const snippet = snippetFor(question);

@@ -12,11 +12,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from snippet_lib_config import T as T_CONFIG, b  # noqa: E402
 from snippet_lib_api import T as T_API  # noqa: E402
 from snippet_lib_agents import T as T_AGENTS  # noqa: E402
+from snippet_lib_hub_ccaf import T as T_HUB_CCAF  # noqa: E402
+from snippet_lib_hub_ccao import T as T_HUB_CCAO  # noqa: E402
+from snippet_hub_mapping import CCAF as HUB_CCAF, CCAO as HUB_CCAO, CCAO_SKIP  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
 TEMPLATES = {}
-for lib in (T_CONFIG, T_API, T_AGENTS):
+for lib in (T_CONFIG, T_API, T_AGENTS, T_HUB_CCAF, T_HUB_CCAO):
     for k, v in lib.items():
         assert k not in TEMPLATES or TEMPLATES[k] is v, f"duplicate template key {k}"
         TEMPLATES[k] = v
@@ -173,6 +176,18 @@ MAPPING = """
 """
 
 
+def hub_question_ids():
+    out = {}
+    for bank in ("ccaf", "ccao"):
+        ids = set()
+        for path in (ROOT / bank / "jsonl").glob("domain*.jsonl"):
+            for line in path.read_text().splitlines():
+                if line.strip():
+                    ids.add(int(json.loads(line)["id"]))
+        out[bank] = ids
+    return out
+
+
 def build():
     dataset = json.loads((ROOT / "site" / "ud-ccar-f.json").read_text())
     ids = {(q["practiceTest"], q["questionNumber"]): q["id"] for q in dataset["questions"]}
@@ -191,12 +206,26 @@ def build():
     unmapped = [i for i in ids.values() if i not in mapping]
     if unmapped:
         raise SystemExit(f"Unmapped questions ({len(unmapped)}): {unmapped[:10]}")
+    hub_ids = hub_question_ids()
+    for bank, text, skip in (("ccaf", HUB_CCAF, set()), ("ccao", HUB_CCAO, CCAO_SKIP)):
+        for token in text.split():
+            qid, key = token.split("=")
+            if key not in TEMPLATES:
+                raise SystemExit(f"Unknown template key {key!r} for {bank}:{qid}")
+            if int(qid) not in hub_ids[bank]:
+                raise SystemExit(f"{bank}:{qid} is not a real question id")
+            if f"{bank}:{qid}" in mapping:
+                raise SystemExit(f"duplicate mapping {bank}:{qid}")
+            mapping[f"{bank}:{qid}"] = key
+        missing = [i for i in sorted(hub_ids[bank]) if f"{bank}:{i}" not in mapping and i not in skip]
+        if missing:
+            raise SystemExit(f"{bank}: unmapped question ids {missing}")
     used = {k: TEMPLATES[k] for k in sorted(set(mapping.values()))}
     unused = sorted(set(TEMPLATES) - set(used))
     out = {"version": 1, "templates": used, "map": mapping}
     path = ROOT / "site" / "ud-ccar-f-snippets.json"
     path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(f"questions mapped: {len(mapping)} / {len(ids)}")
+    print(f"questions mapped: {len(mapping)} (360 UD + hub)")
     print(f"templates used:   {len(used)}  (unused: {unused})")
     print(f"wrote {path} ({path.stat().st_size // 1024} KB)")
 
