@@ -24,6 +24,7 @@ async function init() {
     if (udResponse.ok) state.banks.push(await udResponse.json());
   }
   state.banks.forEach(normalizeBank);
+  state.snippets = await loadSnippets();
   const requestedBank = new URLSearchParams(window.location.search).get("bank");
   if (dedicatedUdQuiz) state.bank = "ud-ccar-f";
   else if (requestedBank && state.banks.some((bank) => bank.id === requestedBank)) state.bank = requestedBank;
@@ -167,7 +168,7 @@ function renderStudy() {
     const options = Object.entries(question.options).map(([letter, text]) =>
       `<div class="option"><span class="letter">${letter}</span><span>${escapeHtml(text)}</span></div>`).join("");
     const scenario = question.scenarioId && currentBank().scenarios?.find((item) => item.id === question.scenarioId);
-    return `<article class="question-card"><div class="question-meta"><span>${question.practiceTest ? `Practice Test ${question.practiceTest} · ` : ""}${escapeHtml(question.domain_name)}</span><span class="question-number">#${question.questionNumber || index + 1}</span></div>${scenario ? `<details class="question-scenario"><summary>Scenario</summary><p>${escapeHtml(scenario.text)}</p></details>` : ""}<h3>${escapeHtml(question.stem)}</h3><div class="options">${options}</div><button class="reveal" type="button" data-answer="${question.id}">Show answer & rationale ↓</button><div class="answer-panel hidden" id="answer-${question.id}"><strong>Correct answer: ${question.correctAnswers.join(", ")}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}</div></article>`;
+    return `<article class="question-card"><div class="question-meta"><span>${question.practiceTest ? `Practice Test ${question.practiceTest} · ` : ""}${escapeHtml(question.domain_name)}</span><span class="question-number">#${question.questionNumber || index + 1}</span></div>${scenario ? `<details class="question-scenario"><summary>Scenario</summary><p>${escapeHtml(scenario.text)}</p></details>` : ""}<h3>${escapeHtml(question.stem)}</h3>${contextSnippetHtml(question)}<div class="options">${options}</div><button class="reveal" type="button" data-answer="${question.id}">Show answer & rationale ↓</button><div class="answer-panel hidden" id="answer-${question.id}"><strong>Correct answer: ${question.correctAnswers.join(", ")}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}${answerSnippetHtml(question)}</div></article>`;
   }).join("");
   document.querySelectorAll("[data-answer]").forEach((button) => button.addEventListener("click", () => {
     const panel = $(`#answer-${button.dataset.answer}`);
@@ -205,7 +206,7 @@ function renderQuiz() {
   quiz.selected = response ? new Set(response.selected) : new Set(quiz.drafts[quiz.index] || []);
   const multiple = question.correctAnswers.length > 1;
   const scenario = question.scenarioId && currentBank().scenarios?.find((item) => item.id === question.scenarioId);
-  $("#quiz-view").innerHTML = `<div class="quiz-shell"><div class="quiz-progress"><span>QUESTION ${quiz.index + 1} OF ${quiz.questions.length}</span><span class="quiz-progress-score">${quiz.score} correct · ${answeredCount ? Math.round(quiz.score / answeredCount * 100) : 0}%</span><span>${multiple ? `Select ${question.requiredSelections} answers` : "Single answer"}</span></div><div class="quiz-track"><span style="width:${progress}%"></span></div>${scenario ? `<details class="question-scenario"><summary>Scenario</summary><p>${escapeHtml(scenario.text)}</p></details>` : ""}<h3>${escapeHtml(question.stem)}</h3><div class="quiz-options">${Object.entries(question.options).map(([letter, text]) => `<button class="quiz-option${quiz.selected.has(letter) ? " selected" : ""}${response && question.correctAnswers.includes(letter) ? " correct" : ""}${response && quiz.selected.has(letter) && !question.correctAnswers.includes(letter) ? " incorrect" : ""}" data-choice="${letter}" type="button" aria-pressed="${quiz.selected.has(letter)}"${response ? " disabled" : ""}><span class="letter">${letter}</span><span>${escapeHtml(text)}</span></button>`).join("")}</div>${multiple ? `<button class="quiz-next quiz-submit" data-choice="submit" type="button"${response ? " disabled" : ""}>Submit answer</button>` : ""}<div id="quiz-feedback">${response ? `<div class="quiz-feedback"><strong>${response.correct ? "Correct." : `Incorrect — the correct answer${question.correctAnswers.length > 1 ? "s are" : " is"} ${question.correctAnswers.join(", ")}.`}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}</div>` : ""}</div><div class="quiz-navigation"><button class="quiz-next" type="button" data-quiz-navigation="previous"${quiz.index === 0 ? " disabled" : ""}>← Previous</button><button class="quiz-next" type="button" data-quiz-navigation="next">${quiz.index + 1 === quiz.questions.length ? "See results" : "Next →"}</button></div></div>`;
+  $("#quiz-view").innerHTML = `<div class="quiz-shell"><div class="quiz-progress"><span>QUESTION ${quiz.index + 1} OF ${quiz.questions.length}</span><span class="quiz-progress-score">${quiz.score} correct · ${answeredCount ? Math.round(quiz.score / answeredCount * 100) : 0}%</span><span>${multiple ? `Select ${question.requiredSelections} answers` : "Single answer"}</span></div><div class="quiz-track"><span style="width:${progress}%"></span></div>${scenario ? `<details class="question-scenario"><summary>Scenario</summary><p>${escapeHtml(scenario.text)}</p></details>` : ""}<h3>${escapeHtml(question.stem)}</h3>${contextSnippetHtml(question)}<div class="quiz-options">${Object.entries(question.options).map(([letter, text]) => `<button class="quiz-option${quiz.selected.has(letter) ? " selected" : ""}${response && question.correctAnswers.includes(letter) ? " correct" : ""}${response && quiz.selected.has(letter) && !question.correctAnswers.includes(letter) ? " incorrect" : ""}" data-choice="${letter}" type="button" aria-pressed="${quiz.selected.has(letter)}"${response ? " disabled" : ""}><span class="letter">${letter}</span><span>${escapeHtml(text)}</span></button>`).join("")}</div>${multiple ? `<button class="quiz-next quiz-submit" data-choice="submit" type="button"${response ? " disabled" : ""}>Submit answer</button>` : ""}<div id="quiz-feedback">${response ? `<div class="quiz-feedback"><strong>${response.correct ? "Correct." : `Incorrect — the correct answer${question.correctAnswers.length > 1 ? "s are" : " is"} ${question.correctAnswers.join(", ")}.`}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}${answerSnippetHtml(question)}</div>` : ""}</div><div class="quiz-navigation"><button class="quiz-next" type="button" data-quiz-navigation="previous"${quiz.index === 0 ? " disabled" : ""}>← Previous</button><button class="quiz-next" type="button" data-quiz-navigation="next">${quiz.index + 1 === quiz.questions.length ? "See results" : "Next →"}</button></div></div>`;
   updateScoreCard();
 }
 function renderTimerPanel() {
@@ -302,7 +303,7 @@ function answerQuiz(choice) {
     if (question.correctAnswers.includes(button.dataset.choice)) button.classList.add("correct");
     else if (selected.has(button.dataset.choice)) button.classList.add("incorrect");
   });
-  $("#quiz-feedback").innerHTML = `<div class="quiz-feedback"><strong>${correct ? "Correct." : `Incorrect — the correct answer${question.correctAnswers.length > 1 ? "s are" : " is"} ${question.correctAnswers.join(", ")}.`}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}</div>`;
+  $("#quiz-feedback").innerHTML = `<div class="quiz-feedback"><strong>${correct ? "Correct." : `Incorrect — the correct answer${question.correctAnswers.length > 1 ? "s are" : " is"} ${question.correctAnswers.join(", ")}.`}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}${answerSnippetHtml(question)}</div>`;
   $("#quiz-view [data-quiz-navigation='next']").disabled = false;
 }
 function navigateQuiz(direction) {
@@ -328,6 +329,78 @@ function showQuizResult(timeExpired = false) {
   $("#try-again").addEventListener("click", () => startQuiz());
 }
 init().catch((error) => { $("#study-view").innerHTML = `<div class="empty-state"><h3>Question bank unavailable</h3><p>${escapeHtml(error.message)}</p></div>`; });
+
+/* ---------- Code snippets (data: ud-ccar-f-snippets.json, built by scripts/build_snippets.py) ---------- */
+async function loadSnippets() {
+  try {
+    const response = await fetch("ud-ccar-f-snippets.json");
+    return response.ok ? await response.json() : null;
+  } catch (error) { return null; }   // snippets are an enhancement; the quiz works without them
+}
+const SNIPPET_KEYWORDS = {
+  python: "def|return|if|else|elif|for|in|not|import|from|try|except|class|None|True|False|and|or|lambda|raise|while|break|assert|with|as|continue|yield|pass",
+  javascript: "const|let|var|function|return|if|else|for|of|in|new|await|async|throw|import|from|true|false|null|undefined|test|expect|class|try|catch",
+  java: "try|catch|new|return|throw|public|class|void|if|else|final|static",
+  bash: "git|claude|mkdir|mv|rm|cp|cat|jq|echo|exit|if|then|fi|for|do|done|cd|npm|python3|pytest|grep|curl",
+};
+const SNIPPET_LANGS = {
+  json: { c: "\\/\\/[^\\n]*", y: "\"(?:[^\"\\\\\\n]|\\\\.)*\"(?=\\s*:)", s: "\"(?:[^\"\\\\\\n]|\\\\.)*\"", k: "\\b(?:true|false|null)\\b", n: "-?\\b\\d+(?:\\.\\d+)?\\b" },
+  yaml: { c: "#[^\\n]*", y: "^[ \\t-]*[A-Za-z_][\\w.\\-/]*(?=:)", s: "\"(?:[^\"\\\\\\n]|\\\\.)*\"", k: "\\b(?:true|false|null)\\b", n: "\\b\\d+(?:\\.\\d+)?\\b" },
+  python: { c: "#[^\\n]*", s: "f?\"(?:[^\"\\\\\\n]|\\\\.)*\"|f?'(?:[^'\\\\\\n]|\\\\.)*'", k: `\\b(?:${SNIPPET_KEYWORDS.python})\\b`, n: "\\b\\d+(?:\\.\\d+)?\\b" },
+  javascript: { c: "\\/\\/[^\\n]*", s: "\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`", k: `\\b(?:${SNIPPET_KEYWORDS.javascript})\\b`, n: "\\b\\d+(?:\\.\\d+)?\\b" },
+  java: { c: "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/", s: "\"(?:[^\"\\\\\\n]|\\\\.)*\"", k: `\\b(?:${SNIPPET_KEYWORDS.java})\\b`, n: "\\b\\d+\\b" },
+  bash: { c: "#[^\\n]*", s: "\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]*)'", y: "(?<=\\s)--?[A-Za-z][\\w-]*", k: `\\b(?:${SNIPPET_KEYWORDS.bash})\\b`, n: "\\b\\d+\\b" },
+  markdown: { c: "<!--[\\s\\S]*?-->", y: "^#{1,6} [^\\n]*", k: "@[\\w./-]+", n: "(?!)" },
+};
+SNIPPET_LANGS.typescript = SNIPPET_LANGS.javascript;
+const SNIPPET_REGEX = Object.fromEntries(Object.entries(SNIPPET_LANGS).map(([lang, r]) =>
+  [lang, new RegExp(Object.entries(r).map(([group, pattern]) => `(?<${group}>${pattern})`).join("|"), "gm")]));
+const SNIPPET_CLASS = { c: "tk-comment", y: "tk-key", s: "tk-string", k: "tk-keyword", n: "tk-number" };
+
+function highlightCode(code, lang) {
+  if (lang === "diff") {
+    return code.split("\n").map((line) => `<span class="${line[0] === "+" ? "tk-add" : line[0] === "-" ? "tk-del" : "tk-plain"}">${escapeHtml(line)}</span>`).join("\n");
+  }
+  const regex = SNIPPET_REGEX[lang];
+  if (!regex) return escapeHtml(code);
+  regex.lastIndex = 0;
+  let html = "", last = 0, match;
+  while ((match = regex.exec(code)) !== null) {
+    if (match[0] === "") { regex.lastIndex++; continue; }
+    const group = Object.keys(match.groups).find((name) => match.groups[name] !== undefined);
+    html += escapeHtml(code.slice(last, match.index)) + `<span class="${SNIPPET_CLASS[group]}">${escapeHtml(match[0])}</span>`;
+    last = match.index + match[0].length;
+  }
+  return html + escapeHtml(code.slice(last));
+}
+function codeBlockHtml(block) {
+  return `<figure class="code-block"><figcaption><span class="code-label">${escapeHtml(block.label)}</span><span class="code-lang">${escapeHtml(block.lang)}</span><button class="code-copy" type="button">Copy</button></figcaption><pre><code>${highlightCode(block.code, block.lang)}</code></pre></figure>`;
+}
+function snippetFor(question) {
+  const snippets = state.snippets;
+  if (!snippets || !snippets.map) return null;
+  // UD-CCAR-F ids are already globally unique strings; Quiz Hub banks use "<bank>:<id>".
+  const key = state.bank === "ud-ccar-f" ? question.id : `${state.bank}:${question.id}`;
+  return snippets.templates[snippets.map[key]] || null;
+}
+function contextSnippetHtml(question) {
+  const snippet = snippetFor(question);
+  if (!snippet?.ctx?.length) return "";
+  return `<details class="snippet-panel snippet-context" open><summary><span class="snippet-badge">&lt;/&gt; Code context</span><span class="snippet-sub">What the question is describing, in code</span></summary>${snippet.ctx.map(codeBlockHtml).join("")}</details>`;
+}
+function answerSnippetHtml(question) {
+  const snippet = snippetFor(question);
+  if (!snippet?.ans?.length) return "";
+  return `<div class="snippet-panel snippet-answer"><div class="snippet-head"><span class="snippet-badge good">✔ Correct answer in code</span></div>${snippet.ans.map(codeBlockHtml).join("")}${snippet.tip ? `<p class="snippet-tip"><strong>Key idea:</strong> ${escapeHtml(snippet.tip)}</p>` : ""}</div>`;
+}
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(".code-copy");
+  if (!button) return;
+  const text = button.closest(".code-block").querySelector("code").textContent;
+  const done = () => { button.textContent = "Copied"; setTimeout(() => { button.textContent = "Copy"; }, 1200); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, () => {});
+  else done();
+});
 
 function renderTraining() {
   const training = state.training;

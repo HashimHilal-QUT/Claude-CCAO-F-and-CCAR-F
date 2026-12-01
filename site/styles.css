@@ -41,3 +41,32 @@ footer{border-top-color:var(--line);background:var(--paper)}
 .home-summary{max-width:640px;color:var(--muted);font-size:16px}.home-summary p{margin:0 0 16px}.home-summary strong{color:var(--accent)}
 @media(max-width:700px){.intensive-theme .intensive-links{grid-template-columns:1fr}.intensive-theme .training-section{padding-top:55px}.intensive-theme .site-header nav{display:flex;gap:8px;overflow-x:auto}.intensive-theme .site-header nav a{font-size:11px;white-space:nowrap}}
 @media(max-width:600px){.pdf-viewer{height:75vh;min-height:480px}}
+
+/* ---- Code snippets: context + correct-answer panels (ud-ccar-f quiz) ---- */
+.snippet-panel{margin:0 0 20px;border:1px solid var(--line);border-left:4px solid var(--coral);border-radius:8px;background:#fbfaf6;padding:12px 14px}
+.snippet-panel>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px}
+.snippet-panel>summary::-webkit-details-marker{display:none}
+.snippet-panel:not([open])>summary{margin-bottom:0}
+.snippet-panel>summary::after{content:"▾";margin-left:auto;color:var(--muted);font-size:12px}
+.snippet-panel:not([open])>summary::after{content:"▸"}
+.snippet-head{margin:0 0 10px}
+.snippet-badge{display:inline-block;padding:3px 9px;border-radius:999px;background:#f3e3dc;color:#a04f31;font:600 11px/1.4 ui-monospace,"DM Mono",monospace;letter-spacing:.03em}
+.snippet-badge.good{background:#d9eee2;color:var(--green-dark)}
+.snippet-sub{color:var(--muted);font:12px/1.4 -apple-system,system-ui,sans-serif}
+.snippet-answer{margin:16px 0 4px;border-left-color:var(--green);background:#f1f8f3;font-family:-apple-system,system-ui,sans-serif}
+.snippet-tip{margin:10px 0 0;font-size:13px;line-height:1.5;color:var(--green-dark)}
+.code-block{margin:0 0 10px;border-radius:8px;overflow:hidden;background:#1d2421;border:1px solid #2c3631}
+.code-block:last-child{margin-bottom:0}
+.code-block figcaption{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#262f2b;border-bottom:1px solid #2c3631}
+.code-label{flex:1;min-width:0;color:#c9d6cf;font:12px/1.4 ui-monospace,"DM Mono",monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.code-lang{color:#7f958b;font:10px ui-monospace,"DM Mono",monospace;text-transform:uppercase;letter-spacing:.08em}
+.code-copy{border:1px solid #3c4a43;background:transparent;color:#c9d6cf;border-radius:5px;padding:2px 8px;font:11px ui-monospace,"DM Mono",monospace}
+.code-copy:hover{border-color:#8fd3b6;color:#fff}
+.code-block pre{margin:0;padding:12px 14px;overflow-x:auto;color:#e4ebe7;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2}
+.code-block code{font:inherit;white-space:pre}
+.tk-comment{color:#869c92;font-style:italic}.tk-string{color:#f0c987}.tk-key{color:#8fd3b6}.tk-keyword{color:#e8998a}.tk-number{color:#9ec8f5}
+.tk-add{display:inline-block;width:100%;background:#1f3a2c;color:#b9efcf}.tk-del{display:inline-block;width:100%;background:#432a27;color:#f3b9ae}
+@media(max-width:600px){.snippet-panel{padding:10px}.code-block pre{font-size:11.5px;padding:10px}}
+/* answered state must win over the multi-select "selected" colour */
+.quiz-option.selected.correct{background:#e2f2e7;border-color:#76b592;color:var(--green-dark)}
+.quiz-option.selected.incorrect{background:#fff0eb;border-color:#df9a85;color:#9a4936}

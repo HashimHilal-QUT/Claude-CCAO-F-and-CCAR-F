@@ -37,6 +37,15 @@ python3 scripts/import_ud_ccar_f.py
 
 The importer preserves Word question and answer-choice order and bold answer keys, recording all six practice tests with 60 questions each. Questions with unexpected answer-choice counts remain available in the scored quiz when the source provides an answer key and are marked for manual review.
 
+### Code snippets in the quizzes (UD-CCAR-F and the Quiz Hub)
+
+Each question shows a **Code context** block under the stem (the config, hook, API payload or prompt the question describes) and, after answering, a **Correct answer in code** block with a one-line key idea. Snippets live in `site/ud-ccar-f-snippets.json`, separate from the question data so `import_ud_ccar_f.py` never overwrites them. The Quiz Hub's CCAR-F (227) and CCAO-F (91) banks use the same file, keyed `ccaf:<id>` / `ccao:<id>`. Question text, options, answers and explanations are never modified: snippets are an overlay. Edit the template libraries in `scripts/snippet_lib_*.py` and the question-to-template tables (`MAPPING` in `scripts/build_snippets.py` for UD-CCAR-F, `scripts/snippet_hub_mapping.py` for the hub), then rebuild:
+
+```bash
+python3 scripts/build_snippets.py
+python3 -m unittest scripts.test_ud_ccar_f
+```
+
 ### Two Exams, One Destination
 
 Whether you're targeting the Associate-level CCAO-F or the Architect-level CCAR-F, you don't need to hunt across the internet for scattered materials. Both question banks live in one place, clearly separated, so you can prepare for whichever credential you're pursuing — or both.

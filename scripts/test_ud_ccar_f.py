@@ -71,5 +71,43 @@ class UdCcArFImportTests(unittest.TestCase):
         self.assertIn('data-page="ud-ccar-f-quiz"', (ROOT / "site" / "ud-ccar-f-quiz.html").read_text())
 
 
+class UdCcArFSnippetTests(unittest.TestCase):
+    """site/ud-ccar-f-snippets.json (built by scripts/build_snippets.py) must cover every question."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dataset = json.loads((ROOT / "site" / "ud-ccar-f.json").read_text())
+        cls.snippets = json.loads((ROOT / "site" / "ud-ccar-f-snippets.json").read_text())
+
+    def test_every_question_has_a_snippet_template(self):
+        ids = {q["id"] for q in self.dataset["questions"]}
+        ud_keys = {k for k in self.snippets["map"] if not k.startswith(("ccaf:", "ccao:"))}
+        self.assertEqual(ud_keys, ids)
+        self.assertTrue(set(self.snippets["map"].values()) <= set(self.snippets["templates"]))
+
+    def test_quiz_hub_banks_are_fully_mapped(self):
+        for bank, expected in (("ccaf", 227), ("ccao", 91)):
+            ids = set()
+            for path in (ROOT / bank / "jsonl").glob("domain*.jsonl"):
+                for line in path.read_text().splitlines():
+                    if line.strip():
+                        ids.add(int(json.loads(line)["id"]))
+            self.assertEqual(len(ids), expected)
+            mapped = {int(k.split(":")[1]) for k in self.snippets["map"] if k.startswith(f"{bank}:")}
+            self.assertEqual(mapped, ids, bank)
+
+    def test_app_js_looks_up_hub_snippets_by_bank_prefixed_id(self):
+        app = (ROOT / "site" / "app.js").read_text()
+        self.assertIn("`${state.bank}:${question.id}`", app)
+
+    def test_templates_have_context_answer_and_tip(self):
+        for key, template in self.snippets["templates"].items():
+            for part in ("ctx", "ans"):
+                self.assertTrue(template[part], f"{key}.{part} is empty")
+                for block in template[part]:
+                    self.assertTrue(block["label"] and block["lang"] and block["code"].strip(), key)
+            self.assertTrue(template["tip"], f"{key} has no tip")
+
+
 if __name__ == "__main__":
     unittest.main()
