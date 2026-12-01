@@ -292,7 +292,11 @@
   .quiz-hub .quiz-next:hover { background: var(--q-accent); }
   .quiz-hub .quiz-next:disabled { opacity: .45; cursor: not-allowed; }
   .quiz-hub .quiz-navigation {
-    display: flex; justify-content: space-between; gap: 12px; margin-top: 18px;
+    display: flex; justify-content: space-between; align-items: center;
+    width: 100%; gap: 12px; margin-top: 18px;
+  }
+  .quiz-hub .quiz-navigation .quiz-next {
+    flex: 0 0 auto; width: auto; margin: 0;
   }
 
   .quiz-hub .quiz-result {
@@ -400,7 +404,7 @@
     .quiz-hub .quiz-option { padding: 14px 14px; font-size: 16px; grid-template-columns: 28px 1fr; gap: 10px; }
     .quiz-hub .quiz-option .letter { font-size: 16px; }
     .quiz-hub .quiz-next { width: 100%; text-align: center; padding: 13px 16px; }
-    .quiz-hub .quiz-navigation .quiz-next { width: auto; flex: 1; }
+    .quiz-hub .quiz-navigation .quiz-next { width: auto; flex: 0 0 auto; }
     .quiz-hub .quiz-feedback { padding: 14px 16px; font-size: 15px; }
     .quiz-hub .quiz-feedback .quiz-next { margin-top: 14px; }
     .quiz-hub select, .quiz-hub input { font-size: 16px; }

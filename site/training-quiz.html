@@ -245,7 +245,11 @@
   .intensive-theme .quiz-next:hover { background: #ff9848; }
   .intensive-theme .quiz-next:disabled { opacity: .45; cursor: not-allowed; }
   .intensive-theme .quiz-navigation {
-    display: flex; justify-content: space-between; gap: 12px; margin-top: 18px;
+    display: flex; justify-content: space-between; align-items: center;
+    width: 100%; gap: 12px; margin-top: 18px;
+  }
+  .intensive-theme .quiz-navigation .quiz-next {
+    flex: 0 0 auto; width: auto; margin: 0;
   }
 
   /* Result screen */
@@ -303,7 +307,7 @@
     }
     .intensive-theme .training-option span { font-size: 16px; }
     .intensive-theme .quiz-next { width: 100%; text-align: center; padding: 13px 16px; }
-    .intensive-theme .quiz-navigation .quiz-next { width: auto; flex: 1; }
+    .intensive-theme .quiz-navigation .quiz-next { width: auto; flex: 0 0 auto; }
     .intensive-theme .training-feedback { padding: 14px 16px; font-size: 15px; }
     .intensive-theme .training-feedback .quiz-next { margin-top: 14px; }
   }
