@@ -36,6 +36,11 @@ async function init() {
 
   // Delegated answer-click listener (attached once, survives #quiz-view re-renders).
   if ($("#quiz-view")) $("#quiz-view").addEventListener("click", (event) => {
+    const navigationButton = event.target.closest("[data-quiz-navigation]");
+    if (navigationButton && !navigationButton.disabled) {
+      navigateQuiz(navigationButton.dataset.quizNavigation);
+      return;
+    }
     const button = event.target.closest("[data-choice]");
     if (button && !button.disabled) answerQuiz(button.dataset.choice);
   });
@@ -182,7 +187,7 @@ function startQuiz(timed = false) {
   const questions = filteredQuestions();
   const pool = state.bank === "ud-ccar-f" ? questions : [...questions].sort(() => Math.random() - 0.5);
   if (!pool.length) { renderQuizPlaceholder(); return; }
-  state.mode = "quiz"; state.quiz = { questions: pool, index: 0, score: 0, answered: false, selected: new Set() };
+  state.mode = "quiz"; state.quiz = { questions: pool, index: 0, score: 0, answered: false, selected: new Set(), responses: {}, drafts: {} };
   setModeButtons(); render(); renderQuiz();
   const quizSection = document.querySelector(".study-section");
   if (quizSection) quizSection.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -194,9 +199,13 @@ function renderQuizPlaceholder() {
 }
 function renderQuiz() {
   const quiz = state.quiz; const question = quiz.questions[quiz.index]; const progress = quiz.index / quiz.questions.length * 100;
+  const answeredCount = Object.keys(quiz.responses).length;
+  const response = quiz.responses[quiz.index];
+  quiz.answered = Boolean(response);
+  quiz.selected = response ? new Set(response.selected) : new Set(quiz.drafts[quiz.index] || []);
   const multiple = question.correctAnswers.length > 1;
   const scenario = question.scenarioId && currentBank().scenarios?.find((item) => item.id === question.scenarioId);
-  $("#quiz-view").innerHTML = `<div class="quiz-shell"><div class="quiz-progress"><span>QUESTION ${quiz.index + 1} OF ${quiz.questions.length}</span><span class="quiz-progress-score">${quiz.score} correct · ${Math.round(quiz.score / Math.max(1, quiz.index + (quiz.answered ? 1 : 0)) * 100)}%</span><span>${multiple ? `Select ${question.requiredSelections} answers` : "Single answer"}</span></div><div class="quiz-track"><span style="width:${progress}%"></span></div>${scenario ? `<details class="question-scenario"><summary>Scenario</summary><p>${escapeHtml(scenario.text)}</p></details>` : ""}<h3>${escapeHtml(question.stem)}</h3><div class="quiz-options">${Object.entries(question.options).map(([letter, text]) => `<button class="quiz-option" data-choice="${letter}" type="button" aria-pressed="false"><span class="letter">${letter}</span><span>${escapeHtml(text)}</span></button>`).join("")}</div>${multiple ? '<button class="quiz-next quiz-submit" data-choice="submit" type="button">Submit answer</button>' : ""}<div id="quiz-feedback"></div></div>`;
+  $("#quiz-view").innerHTML = `<div class="quiz-shell"><div class="quiz-progress"><span>QUESTION ${quiz.index + 1} OF ${quiz.questions.length}</span><span class="quiz-progress-score">${quiz.score} correct · ${answeredCount ? Math.round(quiz.score / answeredCount * 100) : 0}%</span><span>${multiple ? `Select ${question.requiredSelections} answers` : "Single answer"}</span></div><div class="quiz-track"><span style="width:${progress}%"></span></div>${scenario ? `<details class="question-scenario"><summary>Scenario</summary><p>${escapeHtml(scenario.text)}</p></details>` : ""}<h3>${escapeHtml(question.stem)}</h3><div class="quiz-options">${Object.entries(question.options).map(([letter, text]) => `<button class="quiz-option${quiz.selected.has(letter) ? " selected" : ""}${response && question.correctAnswers.includes(letter) ? " correct" : ""}${response && quiz.selected.has(letter) && !question.correctAnswers.includes(letter) ? " incorrect" : ""}" data-choice="${letter}" type="button" aria-pressed="${quiz.selected.has(letter)}"${response ? " disabled" : ""}><span class="letter">${letter}</span><span>${escapeHtml(text)}</span></button>`).join("")}</div>${multiple ? `<button class="quiz-next quiz-submit" data-choice="submit" type="button"${response ? " disabled" : ""}>Submit answer</button>` : ""}<div id="quiz-feedback">${response ? `<div class="quiz-feedback"><strong>${response.correct ? "Correct." : `Incorrect — the correct answer${question.correctAnswers.length > 1 ? "s are" : " is"} ${question.correctAnswers.join(", ")}.`}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}</div>` : ""}</div><div class="quiz-navigation"><button class="quiz-next" type="button" data-quiz-navigation="previous"${quiz.index === 0 ? " disabled" : ""}>← Previous</button><button class="quiz-next" type="button" data-quiz-navigation="next">${quiz.index + 1 === quiz.questions.length ? "See results" : "Next →"}</button></div></div>`;
   updateScoreCard();
 }
 function renderTimerPanel() {
@@ -260,7 +269,7 @@ function resetTrainingTimer() {
 }
 function updateScoreCard() {
   if (!state.quiz || !$("#score-value")) return;
-  const total = state.quiz.index + (state.quiz.answered ? 1 : 0);
+  const total = Object.keys(state.quiz.responses).length;
   const percent = total ? Math.round(state.quiz.score / total * 100) : 0;
   $("#score-value").textContent = `${state.quiz.score} / ${total}`;
   $("#score-percent").textContent = total ? `${percent}% correct so far` : "No answers yet";
@@ -274,6 +283,7 @@ function answerQuiz(choice) {
     quiz.selected = quiz.selected || new Set();
     if (choice !== "submit") {
       if (quiz.selected.has(choice)) quiz.selected.delete(choice); else quiz.selected.add(choice);
+      quiz.drafts[quiz.index] = [...quiz.selected];
       document.querySelector(`[data-choice="${choice}"]`)?.classList.toggle("selected", quiz.selected.has(choice));
       document.querySelector(`[data-choice="${choice}"]`)?.setAttribute("aria-pressed", String(quiz.selected.has(choice)));
       return;
@@ -284,22 +294,37 @@ function answerQuiz(choice) {
   const selected = question.correctAnswers.length > 1 ? quiz.selected : new Set([choice]);
   const correct = question.correctAnswers.length === selected.size && question.correctAnswers.every((answer) => selected.has(answer));
   if (correct) quiz.score++;
+  quiz.responses[quiz.index] = { selected: [...selected], correct };
+  delete quiz.drafts[quiz.index];
   updateScoreCard();
   document.querySelectorAll("[data-choice]").forEach((button) => {
     button.disabled = true;
     if (question.correctAnswers.includes(button.dataset.choice)) button.classList.add("correct");
     else if (selected.has(button.dataset.choice)) button.classList.add("incorrect");
   });
-  $("#quiz-feedback").innerHTML = `<div class="quiz-feedback"><strong>${correct ? "Correct." : `Incorrect — the correct answer${question.correctAnswers.length > 1 ? "s are" : " is"} ${question.correctAnswers.join(", ")}.`}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}<br><button class="quiz-next" type="button">${quiz.index + 1 === quiz.questions.length ? "See results" : "Next question →"}</button></div>`;
-  $("#quiz-feedback .quiz-next").addEventListener("click", () => {
+  $("#quiz-feedback").innerHTML = `<div class="quiz-feedback"><strong>${correct ? "Correct." : `Incorrect — the correct answer${question.correctAnswers.length > 1 ? "s are" : " is"} ${question.correctAnswers.join(", ")}.`}</strong>${question.explanation ? `<br>${escapeHtml(question.explanation)}` : ""}</div>`;
+  $("#quiz-view [data-quiz-navigation='next']").disabled = false;
+}
+function navigateQuiz(direction) {
+  const quiz = state.quiz;
+  if (!quiz) return;
+  if (direction === "previous" && quiz.index > 0) {
+    quiz.index--;
+    renderQuiz();
+  } else if (direction === "next") {
     if (quiz.index + 1 === quiz.questions.length) showQuizResult();
-    else { quiz.index++; quiz.answered = false; quiz.selected = new Set(); renderQuiz(); }
-  });
+    else {
+      quiz.index++;
+      renderQuiz();
+    }
+  }
 }
 function showQuizResult(timeExpired = false) {
   const quiz = state.quiz;
-  const percent = Math.round(quiz.score / quiz.questions.length * 100);
-  $("#quiz-view").innerHTML = `<div class="quiz-shell quiz-result"><p class="eyebrow">${timeExpired ? "Time is up" : "Quiz complete"}</p><strong>${percent}%</strong><p>You answered ${quiz.score} of ${quiz.questions.length} correctly${timeExpired ? " before the timer ended" : ""}.</p><button class="quiz-next" type="button" id="try-again">${quiz.timed ? "Start Timer again" : "Try another quiz"}</button></div>`;
+  const answeredCount = Object.keys(quiz.responses).length;
+  const percent = answeredCount ? Math.round(quiz.score / answeredCount * 100) : 0;
+  const summary = answeredCount ? `You answered ${quiz.score} of ${answeredCount} attempted question${answeredCount === 1 ? "" : "s"} correctly${timeExpired ? " before the timer ended" : ""}.` : `You didn't answer any questions${timeExpired ? " before the timer ended" : ""}.`;
+  $("#quiz-view").innerHTML = `<div class="quiz-shell quiz-result"><p class="eyebrow">${timeExpired ? "Time is up" : "Quiz complete"}</p><strong>${percent}%</strong><p>${summary}</p><button class="quiz-next" type="button" id="try-again">${quiz.timed ? "Start Timer again" : "Try another quiz"}</button></div>`;
   $("#try-again").addEventListener("click", () => startQuiz());
 }
 init().catch((error) => { $("#study-view").innerHTML = `<div class="empty-state"><h3>Question bank unavailable</h3><p>${escapeHtml(error.message)}</p></div>`; });
@@ -333,20 +358,43 @@ function renderTraining() {
   if (document.documentElement.classList.contains("intensive-theme") && $("#training-quiz-card")) startTrainingQuiz();
 }
 function startTrainingQuiz() {
-  state.trainingQuiz = { questions: [...state.training.quiz].sort(() => Math.random() - 0.5), index: 0, score: 0, answered: false };
+  state.trainingQuiz = { questions: [...state.training.quiz].sort(() => Math.random() - 0.5), index: 0, score: 0, answered: false, responses: {} };
   if ($("#training-quiz-start")) $("#training-quiz-start").classList.add("hidden");
   renderTrainingQuestion();
 }
 function renderTrainingQuestion() {
   const quiz = state.trainingQuiz; const question = quiz.questions[quiz.index];
+  const response = quiz.responses[quiz.index];
+  quiz.answered = Boolean(response);
   $("#training-quiz-card").classList.remove("hidden");
-  $("#training-quiz-card").innerHTML = `<div class="training-quiz-progress">Question ${quiz.index + 1} of ${quiz.questions.length} · ${quiz.score} correct</div><h4>${escapeHtml(question.stem)}</h4><div class="training-options">${question.options.map((option, index) => `<button type="button" class="training-option" data-training-choice="${index}"><span>${String.fromCharCode(65 + index)}</span>${escapeHtml(option)}</button>`).join("")}</div><div id="training-feedback"></div>`;
+  $("#training-quiz-card").innerHTML = `<div class="training-quiz-progress">Question ${quiz.index + 1} of ${quiz.questions.length} · ${quiz.score} correct</div><h4>${escapeHtml(question.stem)}</h4><div class="training-options">${question.options.map((option, index) => `<button type="button" class="training-option${response && index === question.correct ? " correct" : ""}${response && index === response.selected && index !== question.correct ? " incorrect" : ""}" data-training-choice="${index}"${response ? " disabled" : ""}><span>${String.fromCharCode(65 + index)}</span>${escapeHtml(option)}</button>`).join("")}</div><div id="training-feedback">${response ? `<div class="training-feedback"><strong>${response.correct ? "Correct." : `The correct answer is ${String.fromCharCode(65 + question.correct)}.`}</strong><br>${escapeHtml(question.explanation)}</div>` : ""}</div><div class="quiz-navigation"><button class="quiz-next" type="button" data-training-navigation="previous"${quiz.index === 0 ? " disabled" : ""}>← Previous</button><button class="quiz-next" type="button" data-training-navigation="next">${quiz.index + 1 === quiz.questions.length ? "Finish quiz" : "Next →"}</button></div>`;
   document.querySelectorAll("[data-training-choice]").forEach((button) => button.addEventListener("click", () => answerTrainingQuestion(Number(button.dataset.trainingChoice))));
+  document.querySelectorAll("[data-training-navigation]").forEach((button) => button.addEventListener("click", () => {
+    if (!button.disabled) navigateTrainingQuestion(button.dataset.trainingNavigation);
+  }));
 }
 function answerTrainingQuestion(choice) {
   const quiz = state.trainingQuiz; if (quiz.answered) return; quiz.answered = true;
   const question = quiz.questions[quiz.index]; const correct = choice === question.correct; if (correct) quiz.score++;
+  quiz.responses[quiz.index] = { selected: choice, correct };
   document.querySelectorAll("[data-training-choice]").forEach((button) => { button.disabled = true; if (Number(button.dataset.trainingChoice) === question.correct) button.classList.add("correct"); else if (Number(button.dataset.trainingChoice) === choice) button.classList.add("incorrect"); });
-  $("#training-feedback").innerHTML = `<div class="training-feedback"><strong>${correct ? "Correct." : `The correct answer is ${String.fromCharCode(65 + question.correct)}.`}</strong><br>${escapeHtml(question.explanation)}<br><button class="quiz-next" id="training-next" type="button">${quiz.index + 1 === quiz.questions.length ? "Finish quiz" : "Next question →"}</button></div>`;
-  $("#training-next").addEventListener("click", () => { if (quiz.index + 1 === quiz.questions.length) { $("#training-quiz-card").innerHTML = `<div class="training-result"><strong>${quiz.score}/${quiz.questions.length}</strong><p>Keep going — revisit a chapter guide and try again.</p><button class="quiz-next" id="training-retry" type="button">Try another quiz</button></div>`; $("#training-retry").addEventListener("click", startTrainingQuiz); } else { quiz.index++; quiz.answered = false; renderTrainingQuestion(); } });
+  $("#training-feedback").innerHTML = `<div class="training-feedback"><strong>${correct ? "Correct." : `The correct answer is ${String.fromCharCode(65 + question.correct)}.`}</strong><br>${escapeHtml(question.explanation)}</div>`;
+  $("#training-quiz-card [data-training-navigation='next']").disabled = false;
+}
+function navigateTrainingQuestion(direction) {
+  const quiz = state.trainingQuiz;
+  if (!quiz) return;
+  if (direction === "previous" && quiz.index > 0) {
+    quiz.index--;
+    renderTrainingQuestion();
+  } else if (direction === "next") {
+    if (quiz.index + 1 === quiz.questions.length) {
+      const answeredCount = Object.keys(quiz.responses).length;
+      $("#training-quiz-card").innerHTML = `<div class="training-result"><strong>${quiz.score}/${answeredCount}</strong><p>${answeredCount ? `Correct out of ${answeredCount} attempted questions.` : "You didn't answer any questions."} Keep going — revisit a chapter guide and try again.</p><button class="quiz-next" id="training-retry" type="button">Try another quiz</button></div>`;
+      $("#training-retry").addEventListener("click", startTrainingQuiz);
+    } else {
+      quiz.index++;
+      renderTrainingQuestion();
+    }
+  }
 }
