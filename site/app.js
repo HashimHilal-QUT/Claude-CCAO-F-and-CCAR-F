@@ -10,11 +10,6 @@ async function init() {
       const open = siteNav.classList.toggle("open");
       menuToggle.setAttribute("aria-expanded", String(open));
     });
-    siteNav.addEventListener("click", (event) => {
-      if (!event.target.closest("a")) return;
-      siteNav.classList.remove("open");
-      menuToggle.setAttribute("aria-expanded", "false");
-    });
   }
   const dedicatedUdQuiz = document.documentElement.dataset.page === "ud-ccar-f-quiz";
   if (dedicatedUdQuiz) {
